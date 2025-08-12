@@ -1,11 +1,34 @@
 /**
- * Processes a list of user objects by:
- * 1. Filtering only active users.
- * 2. Normalizing email addresses.
- * 3. Formatting join dates for readability.
- * 
- * @param {Array} users - An array of user objects.
- * @returns {Array} A transformed array of active user data.
+ * Validates a single user object.
+ * @param {Object} user - User object to validate.
+ * @throws {Error} If required fields are missing.
+ */
+function validateUser(user) {
+    if (!user.name || !user.email) {
+        throw new Error(`User data incomplete: ${JSON.stringify(user)}`);
+    }
+}
+
+/**
+ * Formats the join date or returns a default if missing.
+ * @param {string} dateString - Date string to format.
+ * @returns {string} Formatted date or "Unknown".
+ */
+function formatJoinDate(dateString) {
+    return dateString
+        ? new Date(dateString).toLocaleDateString("en-IN", {
+              year: "numeric",
+              month: "long",
+              day: "numeric"
+          })
+        : "Unknown";
+}
+
+/**
+ * Processes an array of users recursively.
+ * If a user has a `subordinates` array, process them too.
+ * @param {Array} users - Array of user objects.
+ * @returns {Array} Processed user data.
  */
 function processUsers(users) {
     if (!Array.isArray(users)) {
@@ -13,40 +36,52 @@ function processUsers(users) {
     }
 
     return users
-        .filter(user => {
-            // Only keep active users
-            return user.isActive === true;
-        })
+        .filter(user => user.isActive)
         .map(user => {
-            // Validate name and email
-            if (!user.name || !user.email) {
-                throw new Error(`User data incomplete: ${JSON.stringify(user)}`);
-            }
+            validateUser(user);
 
-            return {
+            const processedUser = {
                 name: user.name.trim(),
                 email: user.email.trim().toLowerCase(),
-                joined: new Date(user.joined).toLocaleDateString("en-IN", {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric"
-                })
+                joined: formatJoinDate(user.joined)
             };
+
+            // Recursively process subordinates if they exist
+            if (Array.isArray(user.subordinates) && user.subordinates.length > 0) {
+                processedUser.subordinates = processUsers(user.subordinates);
+            }
+
+            return processedUser;
         });
 }
 
-// Example dataset
+// Example nested data
 const users = [
-    { name: "   Aryan   ", email: "Aryan@Example.com", joined: "2024-08-11", isActive: true },
-    { name: "Sam", email: "Sam@Example.com", joined: "2023-11-02", isActive: false },
-    { name: "Lina", email: "Lina@Example.com", joined: "2025-01-09", isActive: true },
-    { name: "InvalidUser", email: "", joined: "2025-02-01", isActive: true }
+    {
+        name: "Aryan",
+        email: "Aryan@Example.com",
+        joined: "2024-08-11",
+        isActive: true,
+        subordinates: [
+            {
+                name: "Lina",
+                email: "Lina@Example.com",
+                joined: "2025-01-09",
+                isActive: true
+            }
+        ]
+    },
+    {
+        name: "Sam",
+        email: "Sam@Example.com",
+        joined: "2023-11-02",
+        isActive: false
+    }
 ];
 
-// Running the function with try/catch to handle errors
+// Test run
 try {
-    const processed = processUsers(users);
-    console.log("Processed Users:", processed);
+    console.log("Processed Users:", processUsers(users));
 } catch (err) {
     console.error("Error processing users:", err.message);
 }
